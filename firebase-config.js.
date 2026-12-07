@@ -1,8 +1,10 @@
-// Troque pelos dados do SEU projeto (veja o README, passo 2).
-// Estes valores podem ficar no GitHub; quem protege os dados é o firestore.rules.
+// Configuração pública do app Web Firebase After Date.
+// Não contém senha nem chave privada de conta de serviço.
 export default {
-  apiKey: "COLE_AQUI",
-  authDomain: "COLE_AQUI.firebaseapp.com",
-  projectId: "COLE_AQUI",
-  appId: "COLE_AQUI"
+  apiKey: "AIzaSyBGTQAEm0QN8FI4z0S5vS57Ghr2K9h_UnQ",
+  authDomain: "afterdate-8ee5f.firebaseapp.com",
+  projectId: "afterdate-8ee5f",
+  storageBucket: "afterdate-8ee5f.firebasestorage.app",
+  messagingSenderId: "714633381507",
+  appId: "1:714633381507:web:2dd326ee4bd9ee5d9f7db6"
 };
