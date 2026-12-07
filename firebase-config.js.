@@ -1,0 +1,8 @@
+// Troque pelos dados do SEU projeto (veja o README, passo 2).
+// Estes valores podem ficar no GitHub; quem protege os dados é o firestore.rules.
+export default {
+  apiKey: "COLE_AQUI",
+  authDomain: "COLE_AQUI.firebaseapp.com",
+  projectId: "COLE_AQUI",
+  appId: "COLE_AQUI"
+};
