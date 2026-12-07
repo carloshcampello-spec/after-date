@@ -1,0 +1,56 @@
+name: Gerar APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Abrir o zip enviado
+        run: |
+          Z=$(ls -t *.zip 2>/dev/null | head -n 1)
+          if [ -z "$Z" ]; then echo "Sem zip, usando os arquivos soltos"; exit 0; fi
+          if [ -f firebase-config.js ]; then cp firebase-config.js "$RUNNER_TEMP/config.js"; fi
+          unzip -o -q "$Z" -x '.github/*'
+          if [ -f "$RUNNER_TEMP/config.js" ]; then cp "$RUNNER_TEMP/config.js" firebase-config.js; fi
+      - name: Conferir configuração do Firebase
+        run: |
+          if grep -q COLE_AQUI firebase-config.js; then echo "::error::Preencha o firebase-config.js"; exit 1; fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Montar o projeto Android
+        run: |
+          mkdir -p app-android/www
+          cp index.html *.js *.css manifest.json icon.png logo.png app-android/www/
+          mkdir -p app-android/assets
+          cp icon.png app-android/assets/icon-only.png
+          cp icon-frente.png app-android/assets/icon-foreground.png
+          cp icon-fundo.png app-android/assets/icon-background.png
+          cp splash.png app-android/assets/splash.png
+          cp splash.png app-android/assets/splash-dark.png
+          cd app-android
+          npm init -y
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          npx cap init "After Date" com.afterdate.teste --web-dir www
+          npx cap add android
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's#</manifest>#<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.CAMERA"/><uses-feature android:name="android.hardware.camera" android:required="false"/></manifest>#' $M
+          npm install @capacitor/assets@3
+          npx capacitor-assets generate --android
+          npx cap sync android
+      - name: Compilar
+        run: cd app-android/android && chmod +x gradlew && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: afterdate-apk
+          path: app-android/android/app/build/outputs/apk/debug/app-debug.apk
+          
