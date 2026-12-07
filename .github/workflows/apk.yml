@@ -16,6 +16,8 @@ jobs:
           set -e
           Z=$(find . -maxdepth 1 -type f -iname '*.zip' -printf '%T@ %p\n' | sort -nr | head -n1 | cut -d' ' -f2-)
           if [ -n "$Z" ]; then unzip -o -q "$Z" -x '.github/*'; fi
+          # Aplica a configuração atualizada que fica fora do ZIP.
+          if [ -f "firebase-config.js." ]; then cp "firebase-config.js." firebase-config.js; fi
           test -f index.html || { echo "::error::Envie o ZIP original do After Date para a raiz do repositório."; exit 1; }
           test -f app.js || { echo "::error::O arquivo app.js não foi encontrado."; exit 1; }
           test -f firebase-config.js || { echo "::error::firebase-config.js não foi encontrado."; exit 1; }
