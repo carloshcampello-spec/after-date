@@ -10,16 +10,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Abrir o zip enviado
+      - name: Extrair projeto do ZIP
+        shell: bash
         run: |
-          Z=$(ls -t *.zip 2>/dev/null | head -n 1)
-          if [ -z "$Z" ]; then echo "Sem zip, usando os arquivos soltos"; exit 0; fi
-          if [ -f firebase-config.js ]; then cp firebase-config.js "$RUNNER_TEMP/config.js"; fi
-          unzip -o -q "$Z" -x '.github/*'
-          if [ -f "$RUNNER_TEMP/config.js" ]; then cp "$RUNNER_TEMP/config.js" firebase-config.js; fi
-      - name: Conferir configuração do Firebase
+          set -e
+          Z=$(find . -maxdepth 1 -type f -iname '*.zip' -printf '%T@ %p\n' | sort -nr | head -n1 | cut -d' ' -f2-)
+          if [ -n "$Z" ]; then unzip -o -q "$Z" -x '.github/*'; fi
+          test -f index.html || { echo "::error::Envie o ZIP original do After Date para a raiz do repositório."; exit 1; }
+          test -f app.js || { echo "::error::O arquivo app.js não foi encontrado."; exit 1; }
+          test -f firebase-config.js || { echo "::error::firebase-config.js não foi encontrado."; exit 1; }
+      - name: Validar Firebase
         run: |
-          if grep -q COLE_AQUI firebase-config.js; then echo "::error::Preencha o firebase-config.js"; exit 1; fi
+          if grep -q 'COLE_AQUI' firebase-config.js; then
+            echo "::error::Configure apiKey, authDomain, projectId e appId do Firebase em firebase-config.js antes de gerar o APK."
+            exit 1
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -27,30 +32,34 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - name: Montar o projeto Android
+      - name: Montar projeto Android
+        shell: bash
         run: |
-          mkdir -p app-android/www
-          cp index.html *.js *.css manifest.json icon.png logo.png app-android/www/
-          mkdir -p app-android/assets
-          cp icon.png app-android/assets/icon-only.png
-          cp icon-frente.png app-android/assets/icon-foreground.png
-          cp icon-fundo.png app-android/assets/icon-background.png
-          cp splash.png app-android/assets/splash.png
-          cp splash.png app-android/assets/splash-dark.png
+          set -e
+          mkdir -p app-android/www app-android/assets
+          cp index.html app.js mapa.js firebase-config.js style.css manifest.json app-android/www/
+          for f in icon.png logo.png; do [ ! -f "$f" ] || cp "$f" app-android/www/; done
+          [ ! -f icon.png ] || cp icon.png app-android/assets/icon-only.png
+          [ ! -f icon-frente.png ] || cp icon-frente.png app-android/assets/icon-foreground.png
+          [ ! -f icon-fundo.png ] || cp icon-fundo.png app-android/assets/icon-background.png
+          [ ! -f splash.png ] || cp splash.png app-android/assets/splash.png
+          [ ! -f splash.png ] || cp splash.png app-android/assets/splash-dark.png
           cd app-android
           npm init -y
           npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
-          npx cap init "After Date" com.afterdate.teste --web-dir www
+          npx cap init "After Date" com.afterdate.app --web-dir www --npm-client npm
           npx cap add android
           M=android/app/src/main/AndroidManifest.xml
-          sed -i 's#</manifest>#<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.CAMERA"/><uses-feature android:name="android.hardware.camera" android:required="false"/></manifest>#' $M
-          npm install @capacitor/assets@3
-          npx capacitor-assets generate --android
+          sed -i 's#</manifest>#<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.CAMERA"/><uses-feature android:name="android.hardware.camera" android:required="false"/></manifest>#' "$M"
+          if [ -f assets/icon-only.png ] && [ -f assets/icon-foreground.png ] && [ -f assets/icon-background.png ] && [ -f assets/splash.png ]; then
+            npm install @capacitor/assets@3
+            npx capacitor-assets generate --android
+          fi
           npx cap sync android
-      - name: Compilar
+      - name: Compilar APK debug
         run: cd app-android/android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: afterdate-apk
           path: app-android/android/app/build/outputs/apk/debug/app-debug.apk
-          
+          if-no-files-found: error
